@@ -2,6 +2,7 @@ import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
   generateMessageID,
+  fetchLatestWaWebVersion,
 } from "@whiskeysockets/baileys";
 
 import { rm } from "node:fs/promises";
@@ -78,7 +79,25 @@ export async function createWhatsApp() {
       await useMultiFileAuthState("./auth_info");
 
 
+    // A versão embutida no Baileys envelhece e o WhatsApp passa
+    // a recusar a conexão com erro 405. Consulta a versão atual;
+    // se a consulta falhar, a função devolve a embutida.
+    const { version, isLatest, error: versionError } =
+      await fetchLatestWaWebVersion();
+
+    if (!isLatest) {
+      console.warn(
+        "⚠️ Não foi possível obter a versão atual do WhatsApp Web:",
+        versionError
+      );
+    }
+
+    console.log("🌐 Versão do WhatsApp Web:", version.join("."));
+
+
     const sock = makeWASocket({
+
+      version,
 
       auth: state,
 
