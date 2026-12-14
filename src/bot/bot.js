@@ -31,6 +31,35 @@ import {
 // Temporariamente armazenado em memória.
 const clients = new Map();
 
+// Atendimentos abandonados expiram, senão o bot ficaria "online"
+// para sempre e o celular deixaria de receber notificações.
+const CLIENT_TIMEOUT_MS = 10 * 60 * 1000;
+
+const expiryTimers = new Map();
+
+function clearExpiry(jid) {
+  const timer = expiryTimers.get(jid);
+
+  if (timer) {
+    clearTimeout(timer);
+    expiryTimers.delete(jid);
+  }
+}
+
+function scheduleExpiry(sock, jid) {
+  clearExpiry(jid);
+
+  const timer = setTimeout(async () => {
+    expiryTimers.delete(jid);
+    clients.delete(jid);
+    await updatePresence(sock);
+  }, CLIENT_TIMEOUT_MS);
+
+  timer.unref?.();
+
+  expiryTimers.set(jid, timer);
+}
+
 
 // ==========================================
 // PROCESSAMENTO PRINCIPAL
@@ -43,8 +72,18 @@ export async function processMessage(
 ) {
 
   if (await isChatPaused(jid)) {
+
+    // Chat pausado (atendimento manual): garante que o bot não
+    // fique "online" por causa dele e bloqueie notificações.
+    if (clients.delete(jid)) {
+      clearExpiry(jid);
+      await updatePresence(sock);
+    }
+
     return;
   }
+
+  scheduleExpiry(sock, jid);
 
   let client = clients.get(jid);
 
@@ -646,9 +685,9 @@ function getNextAvailableDays() {
       current.getDay();
 
 
-    // Domingo não é atendido
+    // Sábado e domingo não são atendidos
 
-    if (dayOfWeek === 0) {
+    if (dayOfWeek === 0 || dayOfWeek === 6) {
       continue;
     }
 

@@ -246,8 +246,8 @@ function getNextAvailableDays() {
 
     const dayOfWeek = current.getDay();
 
-    // Não inclui domingo
-    if (dayOfWeek === 0) {
+    // Não inclui sábado nem domingo
+    if (dayOfWeek === 0 || dayOfWeek === 6) {
       continue;
     }
 
